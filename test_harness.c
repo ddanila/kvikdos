@@ -163,12 +163,32 @@ int kviktest_get_rows(void) {
 }
 
 char kviktest_read_char(int row, int col) {
+  return (char)(kviktest_read_cell(row, col) & 0xff);
+}
+
+unsigned short kviktest_read_cell(int row, int col) {
   unsigned ofs;
   if (row < 0 || row >= kviktest_get_rows() || col < 0 || col >= 80) return 0;
   if (!g_dump_video_mem || !g_dump_video_size) return 0;
   ofs = (unsigned)((row * 80 + col) * 2);
-  if (ofs >= g_dump_video_size) return 0;
-  return (char)g_dump_video_mem[ofs];
+  if (ofs + 1 >= g_dump_video_size) return 0;
+  return (unsigned short)(g_dump_video_mem[ofs] |
+                          ((unsigned short)g_dump_video_mem[ofs + 1] << 8));
+}
+
+int kviktest_read_screen(unsigned short *cells, int max_cells) {
+  int count, i;
+  if (!cells || max_cells <= 0 || !g_dump_video_mem || !g_dump_video_size)
+    return 0;
+  count = kviktest_get_rows() * 80;
+  if (count > max_cells) count = max_cells;
+  for (i = 0; i < count; ++i) {
+    unsigned ofs = (unsigned)(i * 2);
+    if (ofs + 1 >= g_dump_video_size) break;
+    cells[i] = (unsigned short)(g_dump_video_mem[ofs] |
+                                ((unsigned short)g_dump_video_mem[ofs + 1] << 8));
+  }
+  return i;
 }
 
 void kviktest_read_text(int row, int col, char *buf, int max_len) {

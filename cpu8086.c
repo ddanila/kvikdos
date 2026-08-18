@@ -318,7 +318,11 @@ void cpu_registerIntCallback(CPU_t* cpu, uint8_t interrupt, void (*cb)(CPU_t*, u
  * (pre-existing XTulator issue: int_callback uses void* but the setter takes CPU_t*).
  * We don't use this function. */
 #pragma GCC diagnostic push
+#if defined(__clang__)
 #pragma GCC diagnostic ignored "-Wincompatible-function-pointer-types"
+#else
+#pragma GCC diagnostic ignored "-Wincompatible-pointer-types"
+#endif
 #include "XTulator/XTulator/cpu/cpu.c"
 #pragma GCC diagnostic pop
 

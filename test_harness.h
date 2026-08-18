@@ -83,6 +83,21 @@ int kviktest_get_rows(void);
 char kviktest_read_char(int row, int col);
 
 /*
+ * Read a complete VGA text cell from the video buffer at (row, col).
+ * The low byte is the character and the high byte is its attribute.
+ * Returns 0 if the coordinates or video buffer are invalid.
+ */
+unsigned short kviktest_read_cell(int row, int col);
+
+/*
+ * Copy the current text screen as character/attribute cells in row-major
+ * order. Copies at most max_cells entries and returns the number copied.
+ * Returns 0 if cells is NULL, max_cells is not positive, or video memory is
+ * unavailable. Use kviktest_get_rows() * 80 for a complete snapshot.
+ */
+int kviktest_read_screen(unsigned short *cells, int max_cells);
+
+/*
  * Read a string from the video buffer starting at (row, col).
  * Copies up to max_len characters into buf (NUL-terminated).
  */
