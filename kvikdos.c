@@ -4040,17 +4040,6 @@ KVIKDOS_STATIC unsigned char run_dos_prog(struct EmuState *emu, const char *prog
               *(unsigned short*)&regs.rbx = alloc_largest_para;
               goto error_insufficient_memory;
             }
-            /* Zero the freshly allocated block. DOS spec doesn't require
-             * this — programs are responsible for initializing — but on
-             * a fresh-boot real-DOS system the memory is BIOS-zeroed and
-             * unused, which is the de-facto state programs see. Under
-             * kvikdos's in-place AH=4B AL=00 spawn the freshly-freed
-             * pages still hold parent data, so a program that declares
-             * statics with `DB ?` and assumes default-zero (e.g. Volkov
-             * Commander 4.99.09's PathEr at DS+0x0D77) trips on stale
-             * non-zero bytes and refuses to render the panel. */
-            memset((char*)mem + ((unsigned)alloc_block_para << 4), 0,
-                   (unsigned)alloc_size_para << 4);
             *(unsigned short*)&regs.rax = alloc_block_para;
             *(unsigned short*)&regs.rflags &= ~(1 << 0);  /* CF=0. */
           } else if (ah == 0x49) {  /* Free allocated memory (free()). */
