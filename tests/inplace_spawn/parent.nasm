@@ -11,9 +11,9 @@
 ; `jmp short begin; nop` prologue, at segment offset 0x103. The child
 ; reads it back as parent_psp:0103h.
 ;
-; Currently fails under kvikdos: kvikdos snapshots and wipes parent
-; memory on spawn, so the sentinel reads as zeros and the child exits
-; with AL=0xFF. See PLAN_INPLACE_SPAWN.md.
+; This is the regression fixture for kvikdos's in-place child allocation:
+; the sentinel must remain visible while the child runs, and the child
+; must return AL=0.
 
 bits 16
 cpu 8086

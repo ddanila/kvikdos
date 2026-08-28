@@ -5,12 +5,11 @@
 ; on AH=4B AL=00 spawn). The parent stamps a sentinel "KVKDPRT1" in
 ; its image (right after the 3-byte `jmp short begin; nop` prologue,
 ; so at segment offset 0x103). If the parent's memory survived the
-; spawn intact, we read it back and exit AL=0. Otherwise (kvikdos's
-; pre-fix reset_emu+reload behaviour) we read zeros and exit AL=0xFF.
+; spawn intact, we read it back and exit AL=0. Otherwise we exit AL=0xFF.
 ;
-; This mirrors what Volkov Commander 4.99.09 does in VC.OVL — its
+; This mirrors what Volkov Commander 4.99.09 does in VC.OVL -- its
 ; first action is to look back at parent's load segment for the
-; "RESIDENT" signature. See PLAN_INPLACE_SPAWN.md.
+; "RESIDENT" signature. See KEYNOTES.md.
 
 bits 16
 cpu 8086

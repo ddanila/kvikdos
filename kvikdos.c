@@ -4871,7 +4871,8 @@ KVIKDOS_STATIC unsigned char run_dos_prog(struct EmuState *emu, const char *prog
                      * starves programs whose MZ header asks for "all you
                      * can get" (maxalloc=0xffff): they boot with too little
                      * memory and bail. Volkov Commander 4.99.09's VC.OVL
-                     * exhibits this — see PLAN_INPLACE_SPAWN.md. */
+                     * exercises this resident-child contract; see
+                     * KEYNOTES.md and tests/inplace_spawn/. */
                     unsigned candidate = largest_para > 0x10 ? largest_para - 0x10 : memsize_min_para;
                     if (candidate > memsize_max_para) candidate = memsize_max_para;
                     if (candidate < memsize_min_para) candidate = memsize_min_para;
