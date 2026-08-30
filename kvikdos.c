@@ -608,7 +608,7 @@ typedef struct EmuParams {
   char is_hlt_ok;
   unsigned mem_mb;
   const char *hlt_dump_filename;
-  unsigned char dos_version;  /* Major DOS version reported via INT 21h/AH=30h and PSP+0x40. Default: 4. */
+  unsigned short dos_version;  /* AL=major, AH=minor for INT 21h/AH=30h and PSP+0x40. */
   enum video_mode_t video_mode;
   char is_azzy;  /* If true, relax MCB validation and filename checks for programs that manage their own MCBs and use dot-prefixed filenames. */
 } EmuParams;
@@ -680,7 +680,7 @@ static void parse_args(char **argv, struct ParsedCmdArgs *cmd_args_out, const ch
   cmd_args.emu_params.mem_mb = 1;
   cmd_args.emu_params.is_hlt_ok = 0;
   cmd_args.emu_params.hlt_dump_filename = NULL;
-  cmd_args.emu_params.dos_version = 5;  /* Default: 5 (kvikdos upstream default). Override with --dos-version=N. */
+  cmd_args.emu_params.dos_version = 0x1606;  /* Default: MS-DOS 6.22. */
   cmd_args.emu_params.video_mode = VIDEO_VGA_COLOR;
   cmd_args.emu_params.is_azzy = 0;
   is_kvm_check = 0;
@@ -692,12 +692,18 @@ static void parse_args(char **argv, struct ParsedCmdArgs *cmd_args_out, const ch
     } else if (arg[1] == '-' && arg[2] == '\0') {
       break;
     } else if (0 == strncmp(arg, "--dos-version=", 14)) {
-      int char_count = 0, v = 0;
-      if (sscanf(arg + 14, "%d%n", &v, &char_count) < 1 || arg[14 + char_count] != '\0' || v < 1 || v > 9) {
-        fprintf(stderr, "fatal: invalid --dos-version value (expected 1-9): %s\n", arg);
+      int char_count = 0, major = 0, minor = 0;
+      if (sscanf(arg + 14, "%d.%d%n", &major, &minor, &char_count) != 2) {
+        minor = 0;
+        char_count = 0;
+        (void)sscanf(arg + 14, "%d%n", &major, &char_count);
+      }
+      if (char_count == 0 ||
+          arg[14 + char_count] != '\0' || major < 1 || major > 9 || minor < 0 || minor > 99) {
+        fprintf(stderr, "fatal: invalid --dos-version value (expected 1-9[.0-99]): %s\n", arg);
         exit(1);
       }
-      cmd_args.emu_params.dos_version = (unsigned char)v;
+      cmd_args.emu_params.dos_version = (unsigned short)(major | minor << 8);
     } else if (0 == strncmp(arg, "--video-mode=", 13)) {
       if (0 == strcmp(arg + 13, "vga_color")) {
         cmd_args.emu_params.video_mode = VIDEO_VGA_COLOR;
@@ -1650,7 +1656,7 @@ static const unsigned char fixed_exepack_stub[283] = {
  * detect_dos_executable_program. Returns the Program Segment Prefix (PSP)
  * address.
  */
-static char *load_dos_executable_program(int img_fd, const char *filename, void *mem, const char *header, int header_size, struct kvm_regs *regs, struct kvm_sregs *sregs, unsigned short *block_size_para_out, unsigned char dos_version, unsigned short load_psp_para, unsigned short env_para, unsigned available_para) {
+static char *load_dos_executable_program(int img_fd, const char *filename, void *mem, const char *header, int header_size, struct kvm_regs *regs, struct kvm_sregs *sregs, unsigned short *block_size_para_out, unsigned short dos_version, unsigned short load_psp_para, unsigned short env_para, unsigned available_para) {
   const unsigned memsize_available_para = available_para;
   char *psp;
   if (header_size >= 24 && (('M' | 'Z' << 8) == ((unsigned short*)header)[EXE_SIGNATURE] || ('M' << 8 | 'Z') == ((unsigned short*)header)[EXE_SIGNATURE])) {
@@ -3301,7 +3307,7 @@ KVIKDOS_STATIC unsigned char run_dos_prog(struct EmuState *emu, const char *prog
             if (DEBUG || DEBUG_INTVEC) fprintf(stderr, "debug: get DOS version\n");
             had_get_ints |= 8;
             tasm30_bitset |= 1;
-            *(unsigned short*)&regs.rax = emu_params->dos_version | 0 << 8;  /* Major.minor DOS version. */
+            *(unsigned short*)&regs.rax = emu_params->dos_version;  /* AL=major, AH=minor. */
             *(unsigned short*)&regs.rbx = al == 1 ? 0x1000 :  /* DOS in HMA. */
                 0xff00;  /* MS-DOS with high 8 bits of OEM serial number in BL. */
             *(unsigned short*)&regs.rcx = 0;  /* Low 16 bits of OEM serial number in CX. */
@@ -4104,7 +4110,7 @@ KVIKDOS_STATIC unsigned char run_dos_prog(struct EmuState *emu, const char *prog
             } else if (al == 3 || al == 5) {
               *(unsigned char*)&regs.rdx = 'C' - 'A' + 1;  /* Boot drive. */
             } else if (al == 6) {
-              *(unsigned short*)&regs.rbx = 0x500;  /* DOS 5.0. */
+              *(unsigned short*)&regs.rbx = emu_params->dos_version;  /* BL=major, BH=minor. */
               *(unsigned short*)&regs.rdx = 0x100;  /* DL contains DOS revision number 0. */
             } else {
               fprintf(stderr, "fatal: unimplemented: get/set system values: al:%04x dl:%04x\n", al, dl);
