@@ -1,10 +1,5 @@
 # Maintenance direction
 
-The custom branch already provides the software CPU backend, text-mode video
-state, deterministic test harness, instruction coverage, and in-place child
-process execution needed by its current consumers. Completed implementation
-history is available from Git rather than retained as task diaries.
-
 Future work should focus on:
 
 - correctness fixes backed by minimal DOS fixtures and host-side assertions;
@@ -19,6 +14,6 @@ Compatibility additions should model a documented DOS contract, not a single
 application byte patch unless no general behavior exists. Keep the normal
 emulator small: hardware-heavy or full-system scenarios belong in QEMU.
 
-Every completed change must pass kvikdos `make test`, be pushed to
-`ddanila/kvikdos:custom`, and be validated again by each parent repository
-before its submodule pin advances.
+Follow [NOTES.md](NOTES.md) for workflow and
+[MACOS-PORT.md](MACOS-PORT.md) for backend validation. Advance a parent pin only
+after the custom commit is available and parent integration tests pass.

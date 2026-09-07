@@ -34,8 +34,9 @@ such defects for both modes.
 
 `test_harness.c` includes `kvikdos.c` with `KVIKDOS_TEST` and always uses the
 software CPU. It exposes text-mode cells, keyboard injection, process state,
-and instruction coverage for deterministic in-process tests. `make test` must
-pass in strict and permissive configurations where each is applicable.
+and instruction coverage for deterministic in-process tests. Consumer projects
+link and test the harness separately; `make test` runs CLI fixtures in strict
+and permissive modes. See [MACOS-PORT.md](MACOS-PORT.md) for backend coverage.
 
 Build products such as `kvikdos`, `kvikdos-soft`, object files, and generated
 COM fixtures are ignored and must not be committed.
