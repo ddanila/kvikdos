@@ -1356,7 +1356,8 @@ static int dos_alloc_paragraphs(void *mem, unsigned alloc_size_para,
     }
   }
   if (fit_waste_para == (unsigned)-1) {
-    *out_largest_para = largest_available_para - (largest_available_para > 0);
+    /* Free-block sizes already exclude their MCB paragraph. */
+    *out_largest_para = largest_available_para;
     if (DEBUG || DEBUG_ALLOC) fprintf(stderr, "debug: malloc insufficient memory\n");
     return 1;
   }
@@ -3987,7 +3988,8 @@ KVIKDOS_STATIC unsigned char run_dos_prog(struct EmuState *emu, const char *prog
                   memcpy(free_mcb, default_program_mcb, 16);
                   MCB_TYPE(free_mcb) = 'Z';  /* New last block. */
                   MCB_PID(free_mcb) = 0;  /* Mark as free. */
-                  MCB_SIZE_PARA(free_mcb) = DOS_ALLOC_PARA_LIMIT - (block_para + 1 + new_size_para) - 1;
+                  /* The free data starts after its MCB; preserve the arena end. */
+                  MCB_SIZE_PARA(free_mcb) = DOS_ALLOC_PARA_LIMIT - (block_para + 1 + new_size_para);
                   MCB_PSIZE_PARA(free_mcb) = new_size_para;
                   next_mcb = free_mcb;  /* For post-validation below. */
                 } else {
