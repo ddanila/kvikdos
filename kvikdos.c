@@ -1035,11 +1035,12 @@ static void parse_args(char **argv, struct ParsedCmdArgs *cmd_args_out, const ch
  *
  * 0x00000...0x00400    +0x400  Interrupt vector table (IVT).
  * 0x00400...0x00500    +0x100  BIOS data area (BDA). Kept as 00s. https://stanislavs.org/helppc/bios_data_area.html  https://wiki.osdev.org/Memory_Map_(x86)  http://www.bioscentral.com/misc/bda.htm  http://staff.ustc.edu.cn/~xyfeng/research/cos/resources/BIOS/Resources/biosdata.htm
- * 0x00500...0x00534     +0x34  BIOS/DOS data area. Kept as 00s. https://stanislavs.org/helppc/bios_data_area.html
- * 0x00534...0x0053f      +0xb  Unused (00).
- * 0x0053f...0x00540        +1  `retf' opcode used by country case map.
- * 0x00540...0x00640    +0x100  INT_HLT_PARA. hlt instructions for interrupt entry points. Needed for getting the interrupt number in KVM_EXIT_HLT.
- * 0x00640...0x00ff0    +0xabc  ENV_PARA. Environment variables and program pathname.
+ * 0x00500...0x00602    +0x102  NLS collating table, outside the BIOS data area.
+ * 0x00602...0x0061c     +0x1a  NLS country info and empty DBCS table.
+ * 0x0061c...0x0063f     +0x23  Unused (00).
+ * 0x0063f...0x00640        +1  `retf' opcode used by country case map.
+ * 0x00640...0x00740    +0x100  INT_HLT_PARA. hlt instructions for interrupt entry points. Needed for getting the interrupt number in KVM_EXIT_HLT.
+ * 0x00740...0x00ff0    +0x8b0  ENV_PARA. Environment variables and program pathname.
  * 0x00ff0...0x01000     +0x10  PROGRAM_MCB_PARA. Memory Control Block (MCB) of PSP.
  * 0x01000...0x01100    +0x100  PSP_PARA. Program Segment Prefix (PSP). https://stanislavs.org/helppc/program_segment_prefix.html
  * 0x01100...0xa0000  +0x9ef00  Loaded program image, .bss and stack. This region is called ``conventional memory''.
@@ -1125,7 +1126,7 @@ static void parse_args(char **argv, struct ParsedCmdArgs *cmd_args_out, const ch
  * int 0x0e - internal - PAGE FAULT (386 native mode)
  */
 
-#define INT_HLT_PARA 0x54
+#define INT_HLT_PARA 0x64
 
 /* Start of Program Segment Prefix (PSP) in paragraphs (unit of 16 bytes).
  * It must be at leasge GUEST_MEM_MODULE_START >> 4, otherwise it isn't
@@ -1146,7 +1147,7 @@ static void parse_args(char **argv, struct ParsedCmdArgs *cmd_args_out, const ch
 #define PROGRAM_MCB_PARA (PSP_PARA - 1)
 
 /* Environment starts at this paragraph. */
-#define ENV_PARA 0x64
+#define ENV_PARA 0x74
 /* How long the environment can extend (in bytes). */
 #define ENV_LIMIT (PROGRAM_MCB_PARA << 4)
 
@@ -2897,7 +2898,7 @@ KVIKDOS_STATIC unsigned char run_dos_prog(struct EmuState *emu, const char *prog
     for (u = 0; u < 0x100; ++u) { ((unsigned*)mem)[u] = MAGIC_INT_VALUE(u); }
     memset((char*)mem + (INT_HLT_PARA << 4), 0xf4, 0x100);  /* 256 hlt instructions, one for each int. TODO(pts): Is hlt+iret faster? */
   }
-  /* !! Initialize more BIOS data area until 0x534, move magic interrupt table later.
+  /* !! Initialize more BIOS data area until 0x500, move magic interrupt table later.
    * https://stanislavs.org/helppc/bios_data_area.html
    */
   *(unsigned short*)((char*)mem + 0x410) = 0x22;  /* BIOS equipment flags. https://stanislavs.org/helppc/int_11.html */
@@ -2907,17 +2908,17 @@ KVIKDOS_STATIC unsigned char run_dos_prog(struct EmuState *emu, const char *prog
   *(unsigned short*)((char*)mem + 0x463) = video_crt_port;  /* BDA: CRT base port. */
   *(unsigned char*)((char*)mem + 0x484) = video_rows - 1;  /* BDA: rows on screen minus 1. */
   ((char*)mem)[(INT_HLT_PARA << 4) - 1] = (char)0xcb;  /* `retf' opcode used by country case map. */
-  /* Collating sequence table at 0x0420..0x0521 (before hlt table at 0x0540), for INT 21h/AH=65h/AL=06h.
-   * Country info copy at 0x0522..0x0539 (sizeof country_info == 0x18), for INT 21h/AH=65h/AL=01h.
+  /* Collating sequence table at 0x0500..0x0601 (before hlt table at 0x0640), for INT 21h/AH=65h/AL=06h.
+   * Country info copy at 0x0602..0x0619 (sizeof country_info == 0x18), for INT 21h/AH=65h/AL=01h.
    * These addresses are in the KVM readonly-guest slot and are re-initialized on each run. */
-  { unsigned char *p = (unsigned char*)mem + 0x0420; unsigned i;
+  { unsigned char *p = (unsigned char*)mem + 0x0500; unsigned i;
     *(unsigned short*)p = 0x0100;  /* Length = 256. */
     for (i = 0; i < 256; ++i) p[2 + i] = (unsigned char)i;  /* Identity collating map. */
   }
-  memcpy((char*)mem + 0x0522, &country_info, sizeof(country_info));
-  /* Empty DBCS lead byte table at 0x053A (right after country_info), for INT 21h/AH=63h.
+  memcpy((char*)mem + 0x0602, &country_info, sizeof(country_info));
+  /* Empty DBCS lead byte table at 0x061A (right after country_info), for INT 21h/AH=63h.
    * Format: pairs of start/end bytes, terminated by 0x0000. Zero = no DBCS. */
-  *(unsigned short*)((char*)mem + 0x053a) = 0x0000;
+  *(unsigned short*)((char*)mem + 0x061a) = 0x0000;
 
   /*memcpy(initial_sregs, &sregs, sizeof(sregs));*/  /* Not completely 0, but sregs.Xs.selector is 0. */
   sregs.fs.selector = sregs.gs.selector = ENV_PARA;  /* Random value after magic interrupt table. */
@@ -4136,9 +4137,9 @@ KVIKDOS_STATIC unsigned char run_dos_prog(struct EmuState *emu, const char *prog
             /* AL=00: Get DBCS lead byte table pointer in DS:SI.
              * SYSLOADMSG calls this in a loop; if we return CF=1 it retries forever.
              * Return DS:SI pointing to a 0000 terminator (= empty table, no DBCS).
-             * Empty table at 0x053A (after collating table and country info). */
+             * Empty table at 0x061A (after collating table and country info). */
             SET_SREG(ds, 0x0000);
-            *(unsigned short*)&regs.rsi = 0x053a;
+            *(unsigned short*)&regs.rsi = 0x061a;
             *(unsigned short*)&regs.rflags &= ~(1 << 0);  /* CF=0. */
           } else if (ah == 0x38) {  /* Get/set country dependent information. */
             const unsigned char al = (unsigned char)regs.rax;
@@ -5092,12 +5093,12 @@ KVIKDOS_STATIC unsigned char run_dos_prog(struct EmuState *emu, const char *prog
             char * const buf = (char*)mem + ((unsigned)sregs.es.selector << 4) + (*(unsigned short*)&regs.rdi);
             /* !! Security: check bounds. */
             buf[0] = (char)al;
-            if (al == 0x01) {  /* General country info: far ptr to 34-byte country_info copy at 0x0522. */
-              *(unsigned short*)(buf + 1) = 0x0522;  *(unsigned short*)(buf + 3) = 0x0000;
+            if (al == 0x01) {  /* General country info: far ptr to 34-byte country_info copy at 0x0602. */
+              *(unsigned short*)(buf + 1) = 0x0602;  *(unsigned short*)(buf + 3) = 0x0000;
             } else if (al == 0x02 || al == 0x04 || al == 0x05 || al == 0x06 || al == 0x07) {
               /* Uppercase (02), filename uppercase (04), filename chars (05),
-               * collating sequence (06), DBCS (07): return identity table at 0x0420. */
-              *(unsigned short*)(buf + 1) = 0x0420;  *(unsigned short*)(buf + 3) = 0x0000;
+               * collating sequence (06), DBCS (07): return identity table at 0x0500. */
+              *(unsigned short*)(buf + 1) = 0x0500;  *(unsigned short*)(buf + 3) = 0x0000;
             } else if (al == 0x20) {  /* Capitalize character in DL. */
               unsigned char dl = (unsigned char)regs.rdx;
               if (dl >= 'a' && dl <= 'z') dl -= 32;

@@ -39,6 +39,7 @@ test: kvikdos guest.com cat.com printenv.com malloct.com allocpreserve.com a20wr
 	@echo "=== vidtest.com --azzy ===" && ./kvikdos --azzy vidtest.com | grep -q "vidtest OK" && echo "PASS" || { echo "FAIL"; exit 1; }
 	@echo "=== findfirst.com --azzy ===" && ./kvikdos --azzy findfirst.com | grep -q "findfirst OK" && echo "PASS" || { echo "FAIL"; exit 1; }
 	python3 tests/arena_boundary/run.py ./kvikdos
+	python3 tests/nls_collation/run.py ./kvikdos
 	@echo "All tests passed."
 
 a20wrap.com: a20wrap.nasm
