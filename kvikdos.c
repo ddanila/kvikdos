@@ -5699,7 +5699,9 @@ KVIKDOS_STATIC unsigned char run_dos_prog(struct EmuState *emu, const char *prog
     }
   }
  fatal:
+#ifndef USE_KVM
   cpu8086_dump_trace();
+#endif
   dump_regs("fatal", &regs, &sregs);
 #if 0  /* The Linux kernel does this at process exit. */
   close(kvm_fds.vcpu_fd);
